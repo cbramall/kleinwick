@@ -83,3 +83,4 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   #card { place-items: end center; padding: 10px; background: linear-gradient(#0b103000 30%, #0b1030a8); } #card .page { gap: 12px; width: 100%; max-height: 62vh; } .portrait { width: 130px; } #tunes { max-width: calc(100vw - 36px); } .page { padding: 28px 24px; } #hours { columns: 1; } .page h2 { font-size: 27px; padding-right: 34px; } #watch { width: 84px; height: 98px; } .cog { width: 84px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }
+.touch { display: none; } @media (hover: none) and (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } }

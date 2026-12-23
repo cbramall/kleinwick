@@ -32,13 +32,13 @@
     delete s.seen; Object.assign(goal, s); chase(id, r, s); return go();
   }
   $('#back').onclick = () => { if (reading()) close($('#card'), true); home(); stage.focus({ preventScroll: true }); };
-  const hands = new Map(); let drag = null, dragged = false, pinch = 0, last = null, wheelP = null, wheelT = 0; const coast = {};
+  const hands = new Map(); let finger = matchMedia('(hover: none) and (pointer: coarse)').matches, mid = null, drag = null, dragged = false, pinch = 0, last = null, wheelP = null, wheelT = 0; const coast = {};
   function feel() { const t = performance.now(); if (last) { const dt = Math.max(4, t - last.t), m = Math.min(1, dt / 40); for (const n of ['x', 'y', 'yaw', 'pitch']) coast[n] = (coast[n] || 0) * (1 - m) + (goal[n] - last[n]) / dt * m; } last = { t, x: goal.x, y: goal.y, yaw: goal.yaw, pitch: goal.pitch }; }
   function pan(from, dx, dy) { const k = St.now.d * .00105 * (900 / innerHeight), c = Math.cos(goal.yaw), s = Math.sin(goal.yaw); goal.x = from.x - (dx * c + dy * -s * -1) * k; goal.y = from.y - (dx * s - dy * c) * k; goal.z += (St.ground(goal.x, goal.y) + 1.4 - goal.z) * .1; }
-  stage.addEventListener('pointerdown', e => { hands.set(e.pointerId, [e.clientX, e.clientY]); dragged = hands.size > 1; if (modal() || diving) return; stage.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY, { ...goal }, e.button === 2 || e.shiftKey || hands.size > 1]; pinch = 0; });
+  stage.addEventListener('pointerdown', e => { finger = e.pointerType === 'touch'; mid = null; hands.set(e.pointerId, [e.clientX, e.clientY]); dragged = hands.size > 1; if (modal() || diving) return; stage.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY, { ...goal }, e.button === 2 || e.shiftKey || hands.size > 1]; pinch = 0; });
   addEventListener('pointermove', e => {
     if (!hands.has(e.pointerId)) return; hands.set(e.pointerId, [e.clientX, e.clientY]); if (!drag || modal()) return;
-    if (hands.size === 2) { const [a, b] = [...hands.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (!pinch) St.hold(18); if (pinch) goal.d = Math.max(3, Math.min(100, goal.d * pinch / d)); pinch = d; follow = null; dragged = hinted = true; return; }
+    if (hands.size === 2) { const [a, b] = [...hands.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!pinch) St.hold(18); if (mid) pan({ ...goal }, m[0] - mid[0], m[1] - mid[1]); mid = m; if (pinch) goal.d = Math.max(3, Math.min(100, goal.d * pinch / d)); pinch = d; follow = null; dragged = hinted = true; return; }
     const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; if (!dragged) { if (Math.hypot(dx, dy) <= 6) return; dragged = true; St.hold(18); drag = [e.clientX, e.clientY, { ...goal }, drag[3]]; last = null; for (const n in coast) coast[n] = 0; return; } if (!last) St.hold(18); hinted = true; if (drag[3] || !reading()) follow = null; stage.classList.add('drag'); if (drag[3]) pan(drag[2], dx, dy); else { goal.yaw = drag[2].yaw - dx * .0045; goal.pitch = drag[2].pitch + dy * .0035; } feel();
   });
   const letGo = e => { hands.delete(e.pointerId); if (drag && dragged && last && !modal()) { if (!calm && performance.now() - last.t < 60) for (const n of ['x', 'y', 'yaw', 'pitch']) { const m = n === 'x' || n === 'y' ? 5 : .3; goal[n] += Math.max(-m, Math.min(m, coast[n] * 95)); } St.hold(6); } last = null; drag = null; pinch = 0; stage.classList.remove('drag'); }; addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo); stage.addEventListener('contextmenu', e => e.preventDefault());
@@ -101,7 +101,7 @@
     if (id !== shown) { if (id) pluck(id); shown = id; tip.classList.toggle('on', !!id); }
     if (!id) return;
     const line = hoverLine(id), known = mem.found.includes(id) || mem.met.includes(id) || extras[id];
-    if (tip.dataset.k !== line + known) { tip.dataset.k = line + known; tip.textContent = line; const s = document.createElement('small'); s.textContent = known ? nameOf(id) : byId[id] ? 'has something to tell you' : 'poke gently'; tip.append(s); }
+    if (tip.dataset.k !== line + known + finger) { tip.dataset.k = line + known + finger; tip.textContent = line; const s = document.createElement('small'); s.textContent = known ? nameOf(id) : byId[id] ? 'has something to tell you' : 'poke gently'; if (finger) s.textContent += ' · tap again'; tip.append(s); }
     const w = tip.offsetWidth, h = tip.offsetHeight, edge = reading() && innerWidth > 680 ? $('#card .page').getBoundingClientRect().left : innerWidth, left = sx + w + 34 > edge; tip.classList.toggle('left', left);
     tip.style.translate = `${Math.max(8, left ? sx - w - 16 : sx + 20)}px ${Math.max(8, Math.min(innerHeight - h - 8, sy - h - 14))}px`;
   }
@@ -221,7 +221,7 @@
   function tick(t) { try { step1(t); } catch (e) { if (!tick.told) { tick.told = 1; console.error(e); } } requestAnimationFrame(tick); }
   const title = document.title; document.addEventListener('visibilitychange', () => { document.title = document.hidden ? 'We’ll wait. We’re good at it.' : title; Mu.hidden(document.hidden); });
   $('#cogteeth').innerHTML = Array.from({ length: 10 }, (_, i) => `<rect x="-6" y="-42" width="12" height="16" rx="2" fill="#d9a441" transform="rotate(${i * 36})"/>`).join('');
-  $('#go').onclick = () => { Mu.wake(); begun = true; $('#intro').hidden = true; home(); stage.focus({ preventScroll: true }); setTimeout(() => { if (!hinted && !busyCard()) note('Scroll to fly in. Drag to look around.'); }, 15000); if (!mem.found.length) setTimeout(() => note('Try the big fellow by the tree.'), 2600); };
+  $('#go').onclick = () => { Mu.wake(); begun = true; $('#intro').hidden = true; home(); stage.focus({ preventScroll: true }); setTimeout(() => { if (!hinted && !busyCard()) note(finger ? 'Pinch to fly in. Two fingers to wander.' : 'Scroll to fly in. Drag to look around. Right-drag to wander.'); }, 15000); if (!mem.found.length) setTimeout(() => note('Try the big fellow by the tree.'), 2600); };
   seatCat(); drawWatch(); setMorning(mem.morning); drawTunes(); $('#wait').remove(); $('#go').disabled = false; $('#go').textContent = 'Step inside'; $('#go').focus(); root.classList.add('ready'); requestAnimationFrame(tick);
   window.__village = { mem, frame, poke, theEnd, speak, splat, hooray, home, pushIn, goal, St, nearest, perches, at: s => { clock = s; }, clock: () => clock, run: b => { running = b; }, later: s => { secs += s; }, hot: () => [hot, hotRoot] };
 })();
