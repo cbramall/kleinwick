@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kleinwick: The Ten-Second Christmas Eve</title>
+<meta name="description" content="A tiny, hand-painted Christmas village stuck in the same ten seconds. Poke everything. Find out why.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://cbramall.github.io/kleinwick/"><meta property="og:title" content="Kleinwick: The Ten-Second Christmas Eve"><meta property="og:description" content="A tiny, hand-painted Christmas village stuck in the same ten seconds. Poke everything. Find out why.">
+<meta property="og:image" content="https://cbramall.github.io/kleinwick/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="village.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" role="application" aria-label="The village of Kleinwick, in live 3D. Arrow keys move from thing to thing, Enter looks closer, W A S D strolls."></canvas>
+<canvas id="glow" aria-hidden="true"></canvas>
+<div id="sparks" aria-hidden="true"></div>
+<div id="tip" role="status"></div>
+<div id="note" role="status"></div>
+<button id="watch" aria-label="Open the notebook"></button>
+<div id="talk" aria-hidden="true"></div>
+<div id="splat" aria-hidden="true"></div>
+<button id="back" title="Back to the hilltop (R)" hidden><span aria-hidden="true">↺</span> Reset view</button>
+<button id="sound" aria-label="Music and sound" aria-expanded="false" aria-controls="tunes">♪</button>
+<section id="tunes" aria-label="Music and sound" hidden>
+  <h2>What’s playing?</h2>
+  <div id="tracks" role="radiogroup" aria-label="Track"></div>
+  <label class="vol">Volume <input id="vol" type="range" min="0" max="100"></label>
+  <label class="tick"><input id="sfx" type="checkbox"> Bells, wind and little noises</label>
+</section>
+
+<section id="card" class="veil" role="dialog" aria-labelledby="cardname" hidden>
+  <article class="page">
+    <button class="close" aria-label="Close">×</button>
+    <div class="portrait"><i><canvas width="360" height="360"></canvas></i><b id="hour"></b></div>
+    <div class="words"><h2 id="cardname"></h2><p class="sub"></p><div class="text"></div><p class="clue"></p><p class="next"></p></div>
+  </article>
+</section>
+<section id="book" class="veil" role="dialog" aria-modal="true" aria-labelledby="booktitle" hidden>
+  <article class="page notebook">
+    <button class="close" aria-label="Close">×</button>
+    <h2 id="booktitle">Things I know about Kleinwick</h2>
+    <p class="sub" id="tally"></p>
+    <ol id="hours"></ol>
+    <p class="row" id="bookrow"></p>
+  </article>
+</section>
+<section id="end" class="veil" role="dialog" aria-modal="true" aria-labelledby="endtitle" hidden>
+  <article class="page choice">
+    <svg class="cog" viewBox="-50 -50 100 100" aria-hidden="true"><g id="cogteeth"></g><circle r="31" fill="#d9a441"/><circle r="12" fill="#fbf1dc"/><text y="25" text-anchor="middle" font-size="8.5" fill="#6b4312">MORNING</text></svg>
+    <h2 id="endtitle">The robin lands on your watch. He looks guilty.</h2>
+    <p>He drops something small and shiny into your mitten. It’s warm, as if it had been kept in a nest.</p>
+    <p>On the bridge, Odilie has stopped waving. She’s waiting to see what you’ll do.</p>
+    <div class="row"><button class="big" id="give">Give back the cog</button><button class="big soft" id="stay">Just ten more seconds</button></div>
+  </article>
+</section>
+<section id="intro" class="veil" role="dialog" aria-modal="true" aria-labelledby="title">
+  <article class="page welcome">
+    <p class="sub">Kleinwick, population 61 and a robin</p>
+    <h1 id="title">It is Christmas Eve.<br>Again.</h1>
+    <p>Something is a little odd about this village, and everyone is far too polite to mention it. Point at things. Then poke them. Scroll to fly in, drag to look around, and do peek behind the houses.</p>
+    <button class="big" id="go" disabled>Lighting the lamps…</button> <span id="wait" role="status"></span>
+    <p class="small">There’s music. Press the ♪ to change the tune or hush it.</p>
+  </article>
+</section>
+<div id="caption" role="status"></div>
+<script src="stories.js"></script>
+<script src="music.js"></script>
+<script src="alive.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
