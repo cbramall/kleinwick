@@ -108,7 +108,7 @@
   async function peek(t) { if (looking || !ptr || t - asked < 60) return; looking = true; asked = t; try { const q = await St.pick(...ptr); if (ptr) under = q; } finally { looking = false; } }
   stage.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') ptr = [e.clientX, e.clientY]; kb = -1; }); stage.addEventListener('pointerleave', () => { ptr = null; under = null; });
   stage.addEventListener('click', async e => {
-    if (modal() || diving || !begun) return; if (dragged) { dragged = false; return; } if (!$('#tunes').hidden) { tunes(false); return; } const q = await St.pick(e.clientX, e.clientY); if (modal() || diving) return;
+    if (modal() || diving || !begun) return; if (dragged) { dragged = false; return; } if (!$('#tunes').hidden) { tunes(false); return; } if (!$('#help').hidden) { help(false); return; } const q = await St.pick(e.clientX, e.clientY); if (modal() || diving) return;
     if (reading()) { hop(q); return; }
     if (e.pointerType === 'touch') { ptr = [e.clientX, e.clientY]; under = q; if (q.id && q.id !== touchArmed) { touchArmed = q.id; return; } touchArmed = ''; } poke(q.id, q);
   });
@@ -195,7 +195,9 @@
   /* ---------- music menu ---------- */
   let quiet = false, pl = 0; const scale = [784, 880, 988, 1175, 1319, 1568];
   function pluck(id) { if (performance.now() - pl > 90) { pl = performance.now(); Mu.bell(scale[(id.length * 3 + id.charCodeAt(0)) % 6], 0, .04); } }
-  function tunes(show) { const was = !$('#tunes').hidden; $('#tunes').hidden = !show; $('#sound').setAttribute('aria-expanded', show); if (show) $('#tracks [aria-checked="true"]').focus(); else if (was) $('#sound').focus(); }
+  function help(show) { const was = !$('#help').hidden; $('#help').hidden = !show; $('#info').setAttribute('aria-expanded', show); if (show) { tunes(false); $('#help').focus({ preventScroll: true }); } else if (was) $('#info').focus(); }      // how to get about, any time
+  $('#info').onclick = () => help($('#help').hidden);
+  function tunes(show) { if (show) help(false); const was = !$('#tunes').hidden; $('#tunes').hidden = !show; $('#sound').setAttribute('aria-expanded', show); if (show) $('#tracks [aria-checked="true"]').focus(); else if (was) $('#sound').focus(); }
   function drawTunes() {
     const ids = Object.keys(Mu.TRACKS); $('#tracks').replaceChildren(...ids.map(id => { const b = btn(Mu.TRACKS[id].name, '', () => choose(id)), s = document.createElement('small'), on = Mu.prefs.track === id; s.textContent = Mu.TRACKS[id].by; b.append(s); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; return b; }));
     const off = Mu.prefs.track === 'none' || !Mu.prefs.vol; $('#sound').classList.toggle('off', off); $('#sound').title = off ? 'Music is off' : 'Playing: ' + Mu.TRACKS[Mu.prefs.track].name;
@@ -205,7 +207,7 @@
   $('#tracks').addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const ids = Object.keys(Mu.TRACKS); choose(ids[(ids.indexOf(Mu.prefs.track) + d + ids.length) % ids.length]); });
   $('#sound').onclick = () => { Mu.wake(); tunes($('#tunes').hidden); }; $('#vol').value = Mu.prefs.vol * 100; $('#sfx').checked = Mu.prefs.sfx;
   $('#vol').oninput = e => { Mu.prefs.vol = e.target.value / 100; Mu.apply(); drawTunes(); }; $('#sfx').onchange = e => { Mu.prefs.sfx = e.target.checked; Mu.apply(); };
-  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey && begun && !modal() && !diving && away()) $('#back').click(); if (busy()) return; if (e.key === 'Escape') { if (!$('#tunes').hidden) tunes(false); else if (away()) $('#back').click(); } if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && begun) { choose(Mu.prefs.track === 'none' ? lastTune : 'none'); note(Mu.prefs.track === 'none' ? 'Hush. Just the snow.' : 'Now playing: ' + Mu.TRACKS[Mu.prefs.track].name); } });
+  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey && begun && !modal() && !diving && away()) $('#back').click(); if (busy()) return; if (e.key === 'Escape') { if (!$('#tunes').hidden) tunes(false); else if (!$('#help').hidden) help(false); else if (away()) $('#back').click(); } if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && begun) { choose(Mu.prefs.track === 'none' ? lastTune : 'none'); note(Mu.prefs.track === 'none' ? 'Hush. Just the snow.' : 'Now playing: ' + Mu.TRACKS[Mu.prefs.track].name); } });
   /* ---------- the loop ---------- */
   let eves = 0, prev = performance.now(), begun = false, slow = 0, count = 0, q = 1;
   function newEve() { eves++; if (begun && [6, 30, 100].includes(eves) && !busyCard()) note(`You have now been here for ${eves} Christmas Eves.`); }
