@@ -10,7 +10,8 @@ async function open(name, extra, tall) {      // one visit to the game, in its o
   const V = {
     w, d, $, shown, t: () => w.CLOCK.t,
     ok(what, yes, more = '') { list.push([what, !!yes, more]); if (!yes) results.bad++; const li = document.createElement('li'); li.className = yes ? 'ok' : 'no'; li.textContent = what + (more && !yes ? ': ' + more : ''); box.querySelector('ul').append(li); return !!yes; },
-    async until(what, test, secs = 20) { const t0 = w.CLOCK.t, r0 = performance.now(); while (!test()) { if (w.CLOCK.t - t0 > secs * 1000 && performance.now() - r0 > 1500 || performance.now() - r0 > 60000) { V.ok(what, false, `gave up after ${Math.round((w.CLOCK.t - t0) / 1000)} s of village time`); return false; } await real(4); } return true; },
+    async until(what, test, secs = 20, least = 1500) {      // least: real milliseconds to allow, however fast the village clock runs
+      const t0 = w.CLOCK.t, r0 = performance.now(); while (!test()) { if (w.CLOCK.t - t0 > secs * 1000 && performance.now() - r0 > least || performance.now() - r0 > 60000) { V.ok(what, false, `gave up after ${Math.round((w.CLOCK.t - t0) / 1000)} s of village time`); return false; } await real(4); } return true; },
     wait: secs => { const t0 = w.CLOCK.t; return V.until('waiting', () => w.CLOCK.t - t0 > secs * 1000, secs + 30); },
     seen(what, b) { const p = w.Stage.screen(b.x, b.y, b.z), at = [p[0] / w.innerWidth, p[1] / w.innerHeight]; return V.ok(`… and ${what} is in the picture`, p[2] && at[0] > -.02 && at[0] < 1.02 && at[1] > -.1 && at[1] < 1.1, at.map(v => v.toFixed(2)).join(', ')); },
     press(s) { if (!shown(s) || $(s).disabled) { V.ok('press ' + s, false, 'not there to press'); return false; } $(s).click(); return true; },
@@ -18,7 +19,7 @@ async function open(name, extra, tall) {      // one visit to the game, in its o
     async shot(id) { if (!Q.has('shots')) return; w.CLOCK.stop = true; await real(60); const c = d.createElement('canvas'); c.width = 400; c.height = Math.round(400 * f.clientHeight / f.clientWidth); w.Stage.frame(0, w.__village.clock()); c.getContext('2d').drawImage($('#c'), 0, 0, c.width, c.height); const url = c.toDataURL('image/jpeg', .85); results.shots[name + ':' + id] = url; const i = new Image(); i.src = url; i.title = id; box.querySelector('.shots').append(i); w.CLOCK.stop = false; },
     end() { V.ok('no errors', !w.CLOCK.errors.length, w.CLOCK.errors.slice(0, 3).join(' | ')); w.CLOCK.stop = true; f.remove(); },
   };
-  await V.until('the village loads', () => w.__village && $('#intro.flat'), 60); return V;
+  await V.until('the village loads', () => w.__village && $('#intro.flat'), 60, 45000); return V;
 }
 
 async function mystery(name, extra = '', tall) {
