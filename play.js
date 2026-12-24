@@ -4,7 +4,7 @@ import { $, Mu, calm, mem, nextStop, root, stage } from './play/memory.js';
 import { St, boxOf, frame, nearest, unroll } from './play/village.js';
 import { is } from './play/state.js';
 import { away, drag, goal, home, pushIn, stroll } from './play/camera.js';
-import { floats, hooray, paint, settle, splat } from './play/sights.js';
+import { floats, paint, settle, splat } from './play/sights.js';
 import { gossip, perch, said, speak } from './play/talk.js';
 import { busyCard, kb, list, modal, peek, perches, poke, ptr, reading, seatCat, showTip, under } from './play/pointer.js';
 import { calls, note } from './play/robin.js';
@@ -25,7 +25,8 @@ let eves = 0, prev = performance.now(), slow = 0, count = 0, q = 1, spent = 0, d
 function newEve() { eves++; if (is.mode === 'explore' && [6, 30, 100].includes(eves) && !busyCard() && !is.quiet && !$('#caption').classList.contains('on')) note(`You have now been here for ${eves} Christmas Eves.`); }
 function step1(t) {
   const real = (t - prev) / 1000, dt = Math.min(.1, Math.max(0, real)); prev = t; if (is.running && !document.hidden) { const e = Math.floor(is.clock / 10); is.clock += dt; if (Math.floor(is.clock / 10) > e) newEve(); } stroll(dt);
-  if (is.follow) { const b = boxOf(is.follow.id, is.follow.root); if (b) { const far = o => Math.hypot(o.x - goal.x, o.y - goal.y); let c = b; if (far(b) > 6 && St.isMany(is.follow.id)) for (const o of St.all(is.follow.id)) { const w = St.where(o); if (far(w) < 3 && far(w) < far(c)) { c = w; is.follow.root = o.root; } }      // the cars swap places as the loop turns: stay with the one in view
+  if (is.follow?.id === 'skier' && goal.y - Math.cos(goal.yaw) * Math.cos(goal.pitch) * goal.d < 33) St.chase.on = false;      // skiers go into the gondola house: the camera waits outside
+  else if (is.follow) { const b = boxOf(is.follow.id, is.follow.root); if (b) { const far = o => Math.hypot(o.x - goal.x, o.y - goal.y); let c = b; if (far(b) > 6 && St.isMany(is.follow.id)) for (const o of St.all(is.follow.id)) { const w = St.where(o); if (far(w) < 3 && far(w) < far(c)) { c = w; is.follow.root = o.root; } }      // the cars swap places as the loop turns: stay with the one in view
     if (!St.flying && far(c) > 6) is.follow = null; else if (['spinner', 'pim', 'odilie', 'accordion', 'church', 'clockshop'].includes(is.follow.id)) St.chase.on = false; else {      // Lotte wobbles: hold the picture still and let her spin in it
       b.x = c.x; b.y = c.y; b.z = c.z; const vx = (b.x - goal.x) / Math.max(dt, .004), vy = (b.y - goal.y) / Math.max(dt, .004), ch = St.chase; if (is.running && dt) { if (Math.hypot(vx, vy) < 40) { ch.x += (vx - ch.x) * .2; ch.y += (vy - ch.y) * .2; } ch.on = Math.hypot(ch.x, ch.y) > 1.5; ch.low = is.follow.id === 'horse' ? .5 : 0; } goal.x = b.x; goal.y = b.y; goal.z = b.z + is.follow.dz; } } } else { St.chase.on = false; St.chase.x = St.chase.y = 0; }
   if (!is.begun && !calm) goal.yaw = Math.sin(t / 9000) * .05;      // the village breathes a little behind the title
@@ -46,4 +47,4 @@ $('#cogteeth').innerHTML = Array.from({ length: 10 }, (_, i) => `<rect x="-6" y=
 for (const start of [camera, pointer, robin, cards, notebook, ending, menus, ways]) start();
 seatCat(); drawWatch(); setMorning(mem.morning); drawTunes(); $('#wait').remove(); $('#go').disabled = false; $('#wander').disabled = false; label($('#go'), mem.found.length && !mem.done && !mem.morning ? 'Carry on with the mystery' : 'Solve the mystery'); $('#go').focus(); root.classList.add('ready'); requestAnimationFrame(tick);
 { let n = 0, was = 0, calmly = 0; const settle = t => { calmly = t - was < 40 ? calmly + 1 : 0; was = t; if (calmly > 5 || ++n > 60) unroll(); else requestAnimationFrame(settle); }; requestAnimationFrame(settle); }      // the scroll waits until the first heavy frames are over, so it unrolls smoothly
-window.__village = { mem, frame, poke, theEnd, speak, splat, hooray, home, pushIn, goal, St, nearest, perches, at: s => { is.clock = s; }, clock: () => is.clock, run: b => { is.running = b; }, later: s => { is.secs += s; }, hot: () => [is.hot, is.hotRoot] };
+window.__village = { mem, frame, poke, theEnd, speak, splat, home, pushIn, goal, St, nearest, perches, at: s => { is.clock = s; }, clock: () => is.clock, run: b => { is.running = b; }, later: s => { is.secs += s; }, hot: () => [is.hot, is.hotRoot] };

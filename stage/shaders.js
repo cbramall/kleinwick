@@ -34,9 +34,9 @@ vec3 bulbs(vec3 was, float k, float p) { return k < .5 ? was : k < 1.5 ? vec3(1.
 float sat(float x) { return clamp(x, 0., 1.); }
 vec3 lin(int h) { vec3 c = vec3(float(h >> 16), float((h >> 8) & 255), float(h & 255)) / 255.; return pow((c + .055) / 1.055, vec3(2.4)); }
 float shade(vec3 p, vec3 n) { vec4 s = uSunM * vec4(p + n * .07 + uSun * .05, 1.); vec3 q = s.xyz * .5 + .5; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return 1.; q.z -= .0006; float r = 0., a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283; mat2 M = mat2(cos(a), sin(a), -sin(a), cos(a));
-  for (int i = 0; i < 8; i++) { float g = float(i) * 2.39996; vec2 o = M * vec2(cos(g), sin(g)) * sqrt((float(i) + .5) / 8.) * (${LITE ? 2.2 : 3.4} / ${S0}.); r += min(texture(uSh0, vec3(q.xy + o, q.z)), texture(uSh1, vec3(q.xy + o, q.z))); } vec2 e2 = abs(q.xy - .5); return mix(r * .125, 1., smoothstep(.36, .49, max(e2.x, e2.y))); }
+  for (int i = 0; i < ${LITE ? 5 : 8}; i++) { float g = float(i) * 2.39996; vec2 o = M * vec2(cos(g), sin(g)) * sqrt((float(i) + .5) / ${LITE ? 5 : 8}.) * (${LITE ? 2.2 : 3.4} / ${S0}.); r += min(texture(uSh0, vec3(q.xy + o, q.z)), texture(uSh1, vec3(q.xy + o, q.z))); } vec2 e2 = abs(q.xy - .5); return mix(r * ${LITE ? .2 : .125}, 1., smoothstep(.36, .49, max(e2.x, e2.y))); }
 vec3 moonsky(vec3 d) { vec3 c = mix(mix(lin(0x3A5296) * .85, lin(0x0E1A48), smoothstep(-.02, .5, d.z)), mix(lin(0xFFC98A), lin(0x7C93D8), smoothstep(-.02, .55, d.z)), uDawn); vec3 g = floor(d * 190.), f = fract(d * 190.) - .5; float h = fract(sin(dot(g, vec3(12.99, 78.23, 37.7))) * 43758.5); c += step(.9965, h) * smoothstep(.32, .0, length(f)) * smoothstep(.02, .2, d.z) * (1.2 + .8 * sin(uSec * 2. + h * 9000.)) * (1. - uDawn); return c; }`;
-const GONE = `flat in float vGone;\nvoid dissolve() { if (vGone > 0. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) < vGone) discard; }\n`;      // comings and goings melt instead of popping
+const GONE = `flat in float vGone;\nvoid dissolve() {\n#ifdef ANIM\n if (vGone > 0. && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) < vGone) discard;\n#endif\n}\n`;      // comings and goings melt instead of popping. Only things that move have it: a shader that may throw pixels away stops phones from skipping what is hidden
 export const FRAG = COMMON + GONE + `
 in vec3 vW, vNo, vO; in float vAO; in vec2 vPath; flat in vec4 fA, fB, fEx, fK; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 vec3 lit(vec3 col, vec3 N, float ao, float rough, float metal, float wrap, vec3 V) {
@@ -59,7 +59,7 @@ vec3 made(float what, float px) {
 }
 #endif
 void main() {
-  if (vW.z < uClip) discard; dissolve();
+  dissolve();
   vec3 N = normalize(vNo), V = normalize(uEye - vW); if (dot(N, V) < -.25) N = -N; float kind = fK.x, dist = distance(uEye, vW); vec3 c; o1 = vec4(N * .5 + .5, dist); if ((abs(fK.z - uHover) < .5 || abs(fK.z - uAlso) < .5) && (uRoot < 0. || abs(fK.w - uRoot) < .5)) o1.w = -dist;
   if (uDawn > .01 && abs(fK.z - uGlass) < .5) { o0 = vec4(mix(fA.rgb, vec3(1.25, .62, .2), uDawn), 1.); return; }
   if (kind > 4.5) {      // windows, lamps, embers, star

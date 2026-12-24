@@ -67,7 +67,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .robinbtn b { display: block; font: 700 28px/1.1 var(--title); white-space: nowrap; } .robinbtn small { display: block; margin-top: 3px; font-size: 15.5px; line-height: 1.25; opacity: .92; }
 .robinbtn .robin { position: absolute; left: 12px; bottom: 3px; width: 72px; height: 72px; filter: drop-shadow(0 2px 2px #0004); transform-origin: 50% 100%; }
 .robinbtn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #6b141e, 0 16px 30px #0a0e2766; } .robinbtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #6b141e; }
-.robinbtn:hover .robin, .robinbtn:focus-visible .robin { animation: hopping .5s ease-in-out infinite; } @keyframes hopping { 40% { transform: translateY(-9px) rotate(-4deg); } 70% { transform: scale(1.05, .93); } }
+@media (hover: hover) { .robinbtn:hover .robin { animation: hopping .5s ease-in-out infinite; } } @keyframes hopping { 40% { transform: translateY(-9px) rotate(-4deg); } 70% { transform: scale(1.05, .93); } }
 .robinbtn.plain { padding-left: 30px; background: linear-gradient(#3a7568, #24524a); box-shadow: 0 5px 0 #14322c, 0 12px 26px #0a0e2766; } .robinbtn:disabled { opacity: .75; } .robinbtn[hidden] { display: none; }
 .ways { display: grid; gap: 20px; margin: 26px 0 22px; } 
 #way { position: fixed; z-index: 4; left: 50%; bottom: 20px; translate: -50% 0; } #way, .go { display: flex; align-items: center; gap: 12px; } .go { margin-top: 16px; } .go[hidden] { display: none; }

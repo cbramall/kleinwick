@@ -16,6 +16,7 @@ export function stepBack() { is.follow = null; Object.assign(goal, { sx: 0, sy: 
 /* Two stops with a fixed picture: the empty hook, and the bell. */
 export const SHOT = { clockshop: { x: -.05, y: 20.4, z: 6.15, yaw: -.32, pitch: .12, d: 7.6 }, church: { x: 12.68, y: 33.3, z: 12.3, yaw: -.35, pitch: .22, d: 9 }, snowman: { x: -14.55, y: -4.6, z: 1.3, yaw: .12, pitch: .1, d: 5 }, post: { x: 14.6, y: 10.6, z: 3.9, yaw: -.82, pitch: .2, d: 13.5 } };
 export async function pushIn(id, r, slow) {      // fly to the seat with the best view, leaving room for the card
+  if (id === 'skier') r = St.all(id).reduce((a, b) => Math.abs(St.where(b).y - 57) < Math.abs(St.where(a).y - 57) ? b : a).root;      // somebody near the top, with the whole hill still to come
   const n = ++seatN, narrow = innerWidth <= 680; let s = await St.seat(id, r, narrow ? 0 : -.42, narrow ? .5 : 0, narrow ? 1.5 : 1, is.birdAt === id && PERCH[id]?.up || 0); if (!s || n !== seatN) return; if (is.mode === 'mystery' && SHOT[id] && id !== 'snowman' || id === 'post') Object.assign(s, SHOT[id], { d: SHOT[id].d * (narrow ? 1.35 : 1) });
   delete s.seen; Object.assign(goal, s); chase(id, r, s); return go(slow);
 }

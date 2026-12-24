@@ -1,10 +1,10 @@
 /* What the visitor points at, and what a click does. */
 import { $, Mu, byId, calm, clues, extras, mem, nextStop, stage, tip, voices } from './memory.js';
-import { St, frame, nearest, slipping } from './village.js';
+import { St, nearest, slipping } from './village.js';
 import { is } from './state.js';
 import { finger, pushIn, seatN } from './camera.js';
-import { hooray, ripple, spark, throwBall } from './sights.js';
-import { said, speak } from './talk.js';
+import { ripple, spark, throwBall } from './sights.js';
+import { hush, said, speak } from './talk.js';
 import { lead, note } from './robin.js';
 import { ACTS, close, openCard } from './cards.js';
 import { help, tunes } from './menus.js';
@@ -41,18 +41,17 @@ function guide(id) {      // in the mystery there is only one way to go, and the
 export let kb = -1; export const list = [...clues.map(c => c.id), ...Object.keys(voices)];      // arrows walk from thing to thing, Enter looks closer
 
 /* ---------- poking things ---------- */
-const melody = ['tree', 'church', 'odilie', 'spinner']; let step = 0, cheered = -9e9;
+const melody = ['tree', 'church', 'odilie', 'spinner']; let step = 0;
 export const perches = [[.9, 17.4], [19.6, -4.4], [4.4, -5.4], [-16.6, -3.4], [1.5, -1.4], [8.4, 29.5], [-9.5, 1.2], [22.4, -1.6]].map(([x, y]) => [x, y, St.ground(x, y) - .03]); let perchN = Math.floor(Math.random() * perches.length); export const seatCat = () => { [St.cat.x, St.cat.y, St.cat.z] = perches[perchN]; };
 export function poke(id, q) {
   if (!id) { step = 0; throwBall(q.p, q.sky); return; }
+  hush();
   step = id === melody[step] ? step + 1 : id === melody[0] ? 1 : 0;
   if (step === 4) { step = 0; note('That’s it. That’s the second verse…'); Mu.sing(); return; }
   if (id === 'moon') { if (q.pond) ripple(q.p); note(q.pond ? extras.moon[1] : 'The other moon. This one’s the right way up.'); Mu.bell(392, 0, .18); return; }
   if (id === 'cat') { note(extras.cat[1]); spark([St.cat.x, St.cat.y, St.cat.z + 1.3], 'mrrp'); let n; do n = Math.floor(Math.random() * perches.length); while (n === perchN); perchN = n; is.hot = ''; under = null; setTimeout(seatCat, 260); return; }
-  const f = frame(); let wait = 0;
-  if ((id === 'star' || id === 'robot') && f > 122 && f < 150 && performance.now() - cheered > 4000) { cheered = performance.now(); hooray(); wait = 1700; }
   if (id === 'robin' && mem.found.includes('robin')) lineNo.robin = ((lineNo.robin || 0) + 1) % byId.robin.hover.length;
-  is.diving = true; setTimeout(() => visit(id, q.root, .55), wait);
+  visit(id, q.root, .55);
 }
 export async function visit(id, r, k, slow) {      // fly there, then open the card most of the way in
   is.diving = true; is.hot = ''; showTip(''); const n0 = seatN; if (id === 'robin') while (St.bird.busy) await new Promise(w => setTimeout(w, 60)); if (seatN !== n0) { is.diving = false; return; }
