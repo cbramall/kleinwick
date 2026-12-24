@@ -19,7 +19,7 @@
 <link rel="modulepreload" href="stage/valley.js"><link rel="modulepreload" href="stage/village.js"><link rel="modulepreload" href="play/camera.js"><link rel="modulepreload" href="play/cards.js">
 <link rel="modulepreload" href="play/ending.js"><link rel="modulepreload" href="play/memory.js"><link rel="modulepreload" href="play/menus.js"><link rel="modulepreload" href="play/notebook.js">
 <link rel="modulepreload" href="play/pointer.js"><link rel="modulepreload" href="play/robin.js"><link rel="modulepreload" href="play/sights.js"><link rel="modulepreload" href="play/state.js">
-<link rel="modulepreload" href="play/talk.js"><link rel="modulepreload" href="play/village.js"><link rel="modulepreload" href="play/ways.js">
+<link rel="modulepreload" href="play/talk.js"><link rel="modulepreload" href="play/village.js"><link rel="modulepreload" href="play/tour.js"><link rel="modulepreload" href="play/ways.js">
 <link rel="preload" href="festive.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
@@ -31,14 +31,14 @@
 <button id="watch" aria-label="Open the notebook"></button>
 <div id="talk" aria-hidden="true"></div>
 <div id="splat" aria-hidden="true"></div>
-<button id="back" title="Back to the hilltop (R)" hidden><span aria-hidden="true">↺</span> Reset view</button>
+<button id="back" title="Back to the hilltop (R)" hidden>Reset view</button>
 <div id="way"><button class="leave" id="leave" hidden title="Leave the mystery and explore" aria-label="Leave the mystery and explore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7M8 12h11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="lead" class="robinbtn" hidden><svg class="robin" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 40 L20 30 L22 42Z" fill="#5b3d2f"/><path d="M28 55v6m8-6v6" stroke="#e2a03f" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="33" cy="39" rx="17" ry="18" fill="#7a5441"/><circle cx="38" cy="21" r="13" fill="#7a5441"/><path d="M36 24c10-4 17 4 14 16-2 9-9 15-16 15-6 0-8-8-7-16 1-7 3-12 9-15Z" fill="#f2603f"/><path d="M34 44c-3 6-3 9 0 11 6 0 10-3 13-8-4 2-10 1-13-3Z" fill="#fff1dd"/><path d="M50 18 60 22 50 25Z" fill="#f0b03f"/><circle cx="43" cy="18" r="2.6" fill="#231815"/><circle cx="44" cy="17" r=".9" fill="#fff"/><path d="M17 36c2 10 8 14 14 13-1-8-5-14-14-13Z" fill="#5b3d2f"/></svg><b>Follow the robin</b></button></div>
 <button id="sound" aria-label="Music and sound" aria-expanded="false" aria-controls="tunes">♪</button>
 <button id="info" title="How to get about" aria-label="How to get about" aria-expanded="false" aria-controls="help">i</button>
 <section id="help" aria-label="How to get about" tabindex="-1" hidden>
   <h2>Getting about</h2>
   <div class="mouse"><dl><dt>Point</dt><dd>see who’s who</dd><dt>Click</dt><dd>visit them</dd><dt>Scroll</dt><dd>fly in and out</dd><dt>Drag</dt><dd>look around</dd><dt>Right-drag</dt><dd>wander (or Shift-drag)</dd><dt>W A S D</dt><dd>stroll; Q and E turn</dd><dt>F</dt><dd>follow the robin (mystery)</dd><dt>R</dt><dd>reset the view</dd><dt>M</dt><dd>hush the music</dd></dl></div>
-  <div class="touch"><dl><dt>Tap</dt><dd>say hello</dd><dt>Tap again</dt><dd>visit them</dd><dt>Drag</dt><dd>look around</dd><dt>Pinch</dt><dd>fly in and out</dd><dt>Two fingers</dt><dd>slide to wander</dd><dt>↺ Reset view</dt><dd>back to the hilltop</dd></dl></div>
+  <div class="touch"><dl><dt>Tap</dt><dd>say hello</dd><dt>Tap again</dt><dd>visit them</dd><dt>Drag</dt><dd>look around</dd><dt>Pinch</dt><dd>fly in and out</dd><dt>Two fingers</dt><dd>slide to wander</dd><dt>Reset view</dt><dd>back to the hilltop</dd></dl></div>
   <p>In the mystery, the pocket watch keeps the story so far.</p>
   <button class="again" id="again">Restart the mystery</button>
 </section>

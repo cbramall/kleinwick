@@ -7,6 +7,9 @@ import { S0, U } from './light.js';
 const VERT = `precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DShadow;
 #define NM ${J.mats.length}
 uniform mat4 projectionMatrix, viewMatrix; uniform vec4 uM0[NM], uM1[NM]; uniform sampler2D uNodes; uniform float uHover, uAlso, uRoot; uniform vec4 uPop;
+#ifdef TEX
+in vec4 aUv; out vec4 vUv; flat out float vLay, vSheet;
+#endif
 in vec3 position; in vec4 aN; in vec4 a1; in vec4 aEx; in vec2 aId;
 #ifdef INST
 in vec4 i0, i1, i2, i3; in float iRnd;
@@ -14,6 +17,9 @@ in vec4 i0, i1, i2, i3; in float iRnd;
 out vec3 vW, vNo, vO; out float vAO; out vec2 vPath; flat out vec4 fA, fB, fEx, fK; flat out float vGone;
 void main() {
   vGone = 0.;
+#ifdef TEX
+ vUv = vec4(aUv.xy / 2048., aUv.zw / 32767.); float tl = floor(aN.w * 127. + .5) + 127.; vSheet = floor(tl / 9.); vLay = tl - 9. * vSheet; if (tl > 242.5) { vLay = tl - 234.; vSheet = 0.; }
+#endif
   mat4 M = mat4(1.); float root = 0., rnd = a1.z / 255.;
 #ifdef INST
   M = mat4(i0, i1, i2, i3); rnd = iRnd;
@@ -25,7 +31,7 @@ void main() {
   mat3 L = mat3(M); vNo = mat3(cross(L[1], L[2]), cross(L[2], L[0]), cross(L[0], L[1])) * aN.xyz; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const COMMON = `precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DShadow;
-uniform sampler3D uNoise, uLight, uDir; uniform sampler2DShadow uSh0, uSh1; uniform sampler2D uRefl; uniform mat4 uSunM; uniform vec3 uLo, uSpan, uSun, uMoon, uEye; uniform vec4 uGain, uTune; uniform vec2 uRes; uniform float uT, uSec, uHover, uAlso, uRoot, uClip, uDawn, uGlass, uPeer; uniform vec4 uSplat[8]; uniform vec3 uTree, uMoonL;
+uniform float uRich; uniform sampler3D uNoise, uLight, uDir; uniform sampler2DShadow uSh0, uSh1; uniform sampler2D uRefl; uniform mat4 uSunM; uniform vec3 uLo, uSpan, uSun, uMoon, uEye; uniform vec4 uGain, uTune; uniform vec2 uRes; uniform float uT, uSec, uHover, uAlso, uRoot, uClip, uDawn, uGlass, uPeer; uniform vec4 uSplat[8]; uniform vec3 uTree, uMoonL;
 #define SUNC mix(vec3(.381, .604, 1.), vec3(2.1, 1.12, .52), uDawn)
 #define AMB mix(vec3(.0497, .1878, .6308), vec3(.62, .52, .95), uDawn)
 #define FILL mix(vec3(.2747, .4342, .8714), vec3(1.6, .95, .8), uDawn)
@@ -45,8 +51,15 @@ vec3 lit(vec3 col, vec3 N, float ao, float rough, float metal, float wrap, vec3 
   vec3 I = SUNC * 2.7 * nl * sh * uGain.x + FILL * .10 * sat(dot(N, normalize(vec3(.25, -1., .28)))) + AMB * .30 * PI * mix(.25, 1., up) * mix(.35, 1., sky) * ao * uGain.z;
   I += lamp * mix(.25, sat((dot(N, D) + wrap * .6) / (1. + wrap * .6)), dl) * mix(ao, 1., .5); I += (lamp * .30 + SUNC * .12) * ao * uGain.w + vec3(.62, .60, .78) * uTune.y * (1. - abs(N.z)) * mix(ao, 1., .5);      // light thrown back off the snow onto walls and faces
   vec3 c = col * I / PI * (1. - metal * .75); vec3 Rf = reflect(-V, N); float gl = mix(4., 70., pow(1. - rough, 1.5)), rim = pow(1. - sat(dot(N, V)), 4.);
-  vec3 S = SUNC * 2.7 * sh * pow(sat(dot(Rf, uSun)), gl) * .5 + lamp * pow(sat(dot(Rf, D)), gl * .5) * .55 + AMB * .35 * (Rf.z * .5 + .5) + lamp * .10; return c + S * (mix(vec3(.035 * (1. - rough)), col * 1.3, metal) + rim * .05);
+  vec3 S = SUNC * 2.7 * sh * pow(sat(dot(Rf, uSun)), gl) * .5 + lamp * pow(sat(dot(Rf, D)), gl * .5) * .55 + AMB * .35 * (Rf.z * .5 + .5) + lamp * .10; return c + S * (mix(vec3(.035 * (1. - rough)), col * 1.3, metal) + rim * .05)
+#ifdef TEX
+ * 2.4
+#endif
+;
 }
+#ifdef TEX
+uniform highp sampler2DArray uTexN, uTexC, uTexA; in vec4 vUv; flat in float vLay, vSheet; const float ROUGH[15] = float[15](.92, .66, .74, .70, .86, .80, .58, .42, .5, .82, .92, .96, .46, .88, .62);
+#endif
 #ifdef FINE
 float knit(vec2 q) { float f = abs(fract(q.x) - .5) * 2., r = fract(q.y + f * .75); return (1. - pow(abs(r * 2. - 1.), 2.4)) * smoothstep(0., .22, f) * smoothstep(1., .72, f); }      // one stitch: a little V
 /* close up, things are made of something: x = height, y = light and dark, z = shine */
@@ -61,7 +74,23 @@ vec3 made(float what, float px) {
 void main() {
   dissolve();
   vec3 N = normalize(vNo), V = normalize(uEye - vW); if (dot(N, V) < -.25) N = -N; float kind = fK.x, dist = distance(uEye, vW); vec3 c; o1 = vec4(N * .5 + .5, dist); if ((abs(fK.z - uHover) < .5 || abs(fK.z - uAlso) < .5) && (uRoot < 0. || abs(fK.w - uRoot) < .5)) o1.w = -dist;
+#ifndef TEX
   if (uDawn > .01 && abs(fK.z - uGlass) < .5) { o0 = vec4(mix(fA.rgb, vec3(1.25, .62, .2), uDawn), 1.); return; }
+#endif
+#ifdef TEX
+  vec3 q1 = dFdx(vW), q2 = dFdy(vW); vec2 s1 = dFdx(vUv.xy), s2 = dFdy(vUv.xy); vec3 e2 = cross(q2, N), e1 = cross(N, q1); float det = dot(q1, e2); det = abs(det) < 1e-12 ? 1e-12 : det; vec3 gu = (e2 * s1.x + e1 * s2.x) / det, gv = (e2 * s1.y + e1 * s2.y) / det;      // which way the picture runs across the surface
+  vec4 tn, tc; if (vLay > 7.5 && vLay < 8.5) {      // a window: curtains just behind the glass, a small room further back
+    float nv = max(dot(N, V), .18), flip = fract(fEx.x * 7.3) < .5 ? -1. : 1., asp = fEx.y * 255. / 200.; vec2 go = -vec2(dot(V, gu), dot(V, gv)) / nv, a = vUv.xy + go * .07, b = vec2((vUv.x - .5 + go.x * .75) * asp * flip * .92 + .5 + (fract(fEx.x * 31.7) - .5) * .16, vUv.y * .92 + .03 + go.y * .75);
+    vec3 r = textureGrad(uTexC, vec3(clamp(b, .004, .996), 8.), s1 * vec2(asp, 1.), s2 * vec2(asp, 1.)).rgb; vec2 f = textureGrad(uTexN, vec3(clamp(a, .004, .996), 8.), s1, s2).rg; r = r * r * vec3(2.6, 2.15, 1.7) + vec3(.16, .065, .015); r = mix(r, f.x * f.x * vec3(3.4, 2.1, 1.1) + vec3(.13, .035, .012), f.y);
+    float ed = min(min(vUv.x, 1. - vUv.x) * asp, min(vUv.y, 1. - vUv.y)), nz = texture(uNoise, vO * .9).y, fr = smoothstep(.17, .0, ed + (nz - .5) * .22) * .62; r = mix(r, vec3(.62, .50, .46) * (.55 + nz * .7), fr); vec3 Rw = reflect(-V, N); r += moonsky(Rw) * (.10 + .75 * pow(1. - nv, 4.)); r *= 1. + .75 * smoothstep(16., 60., length(uEye - vW));      // from afar the rooms melt into a warm glow
+    if (abs(fK.z - uGlass) < .5) r = mix(mix(r, vec3(dot(r, vec3(.33))), .75) * vec3(.10, .15, .24) + vec3(.012, .022, .045), r, uDawn);      // the clock shop sleeps until morning comes
+    o0 = vec4(r * (1. + fB.x * sin(6.2832 * (uT * fB.y + fK.y))), 1.); return; }
+  if (vLay > 13.5) { tn = vec4(.5, .5, 1., 1.); tc = vec4(1.); gu = vec3(1., 0., 0.); gv = vec3(0., 1., 0.); } else { tn = textureGrad(uTexN, vec3(vUv.xy, vLay), s1, s2); tc = textureGrad(uTexC, vec3(vUv.xy, vLay), s1, s2); tc *= tc * 4.; } if (vLay > .5 && vLay < 1.5) tc.rgb = mix(tc.rgb, vec3(.96), .55 * smoothstep(.25, .6, fA.g));      // painted wood shows less of its grain
+  float gl = kind < .5 ? fEx.w : 0.; tn.xyz = mix(tn.xyz, vec3(.5, .5, 1.), gl); tc.rgb = mix(tc.rgb, vec3(1.), gl);      // glass, satin and varnish: smooth and shiny
+ 
+  if (kind > 4.5 && vUv.z < -.25 && vUv.z > -.75) { float h = vUv.w, lick = texture(uNoise, vec3(vO.xy * .8, h * .35 - uT * 6. + fK.y)).x, core = sat(pow(max(dot(N, V), 0.), 1.4) * (1.25 - h * .95) + (lick - .5) * .5); o0 = vec4(mix(vec3(3.4, .62, .05), vec3(7.2, 4.4, 1.25), core) * mix(.55, 1., smoothstep(0., .16, h)), 1.); return; }      // flames: a pale heart, deep orange at the edges and tips
+  if (kind > 4.5) { o0 = vec4(fA.rgb * tc.rgb * vec3(1.5, 1.25, 1.1) * (fA.g < .3 ? 3.4 * (1. + .22 * sin(6.2832 * (uT * 2. + fK.y + vO.x * 3.))) : 1.), 1.); return; }      // coals burn brighter than lamps, and breathe
+#endif
   if (kind > 4.5) {      // windows, lamps, embers, star
     if (uPeer > .5 && fA.w > 1.015 && fA.w < 1.025) { float n = texture(uNoise, vO * .5 / 8.).x;
 #ifdef SOFTMOON
@@ -71,6 +100,17 @@ void main() {
 #endif
     float n = texture(uNoise, vO * 1.3 / 8. + fK.y).x; c = fA.rgb * mix(vec3(.92, .62, .42), vec3(1.), sat(n * 2.4 - .7)) * fA.w * (1. + fB.x * sin(6.2832 * (uT * fB.y + fK.y))); o0 = vec4(c, 1.); return; }
   if (kind > 3.5) { float p = fEx.w, r = 3. + floor(p * 4.); c = fEx.rgb * fEx.rgb; if (abs(fK.z - ${A_('tree')}.) < .5) { float d = uTree.x + p * .8 - vW.z; c = bulbs(c, d > 0. ? uTree.z : uTree.y, fract(p * 7.3)) * (1. + 2.2 * smoothstep(1.4, 0., abs(d - .5))); } c *= (3.8 + 1.9 * sin(6.2832 * (r * uT + p * 13.7))); o0 = vec4(c, 1.); return; }
+#ifdef TEX
+  { float ao = vUv.z < 0. ? (vUv.w < 0. ? 1. : vUv.w) : texture(uTexA, vec3(vUv.zw, vSheet)).r, cr = pow(clamp(ao, .02, 1.), .6) * mix(1., tn.z, .85), big = texture(uNoise, vO * .55 / 8. + fK.y).x, snowy = kind > .5 ? 1. : 0.; vec2 t = (tn.xy * 2. - 1.) * (kind > .5 ? 1.25 : 1.35); vec3 Nb = normalize(N * sqrt(max(.05, 1. - dot(t, t))) + normalize(gu + 1e-9) * t.x + normalize(gv + 1e-9) * t.y);
+    c = fA.rgb * tc.rgb * (1. + (big - .5) * .7 * min(fA.w, 1.)); c = mix(c, c * vec3(.42, .42, .62), sat((1. - cr) * .8)); float fm = smoothstep(-.45, .55, dot(Nb, uSun)); c *= mix(vec3(.80, .85, .96), vec3(1.10, 1.03, .95), fm);
+    if (vUv.z < 0. && vUv.w >= 0. && vLay > 4.5 && vLay < 5.5) { float fr = smoothstep(.95, 1.75, Nb.z * .6 + min(tc.g, 2.) * .45 + (big - .5) * 1.1) * smoothstep(.2, .7, ao); c = mix(c * 1.45, mix(lin(0xAFC0E4), lin(0xEDF2F8), fm), fr * .5); }      // frost on the needles that see the sky
+    float cloth = vLay > 9.5 && vLay < 13.5 && (vLay < 11.5 || vLay > 12.5) ? 1. : 0., skin = vLay > 13.5 ? fEx.z : 0., edge = 1. - max(dot(Nb, V), 0.); c *= 1. + cloth * .75 * edge * edge; c = mix(c, c * vec3(1.16, .90, .82) + vec3(.03, .004, 0.), skin * (.35 + .5 * edge * edge));      // wool catches the light round its edges; skin glows a little
+    float dust = smoothstep(.55, .85, Nb.z + (big - .5) * .6 + (1. - tn.z) * .35) * max(fB.x, vLay > 2.5 && vLay < 3.5 ? .30 : vLay < 2.5 && vLay > .5 ? .55 : 0.) * (1. - snowy) * step(.5, ao + .25); c = mix(c, mix(lin(0xB4C2E4), lin(0xE9EFF5), fm), dust);
+    for (int i = 0; i < 8; i++) if (uSplat[i].w > 0.) c = mix(c, lin(0xF3F6FC), smoothstep(.42, .3, length(vW - uSplat[i].xyz) + (big - .5) * .5) * uSplat[i].w);
+    float rg = clamp(ROUGH[int(vLay + .5)] - sat(tc.g - .9) * .22 + dust * .3, .08, 1.); if (fB.w > .1) rg = .22; rg = mix(rg, .17, gl); vec3 L = lit(c, Nb, mix(cr, 1., .12), rg, fB.w, kind > .5 ? .22 : .06 + .16 * cloth + .26 * skin, V);
+    if (kind > .5) { float s = .035, px = max(length(q1), length(q2)), k = smoothstep(.8, .25, px / s); if (k > 0.) { vec3 i = floor(vO / s), f = fract(vO / s) - .5; float r = fract(sin(dot(i, vec3(12.99, 78.23, 37.72))) * 43758.55), w = fract(r * 71.3 + dot(V, vec3(9.1, 7.3, 5.7))); L += (L * 5. + .12) * step(.965, r) * smoothstep(.12, 0., abs(w - .5)) * smoothstep(.5, .1, length(f)) * k; } }
+    o0 = vec4(L, 1.); return; }
+#endif
   float cr = pow(clamp(vAO, .004, 1.), uTune.x); vec3 P = vO * fB.y + fK.y * 37.; float big = texture(uNoise, P * .55 / 8.).x, mid = texture(uNoise, P * 1.7 / 8.).y, st = texture(uNoise, P * vec3(1.5, 1.5, 2.6) * 1.1 / 8.).z;
   if (kind > 2.5) {      // the pond
     vec3 q = vO; float a = texture(uNoise, q * .16 / 8. + .3).x; c = mix(lin(0x6FA9BC), lin(0xB4D8DF), sat(a * 3. - 1.)); c = mix(c, lin(0xE6EFF4), sat(texture(uNoise, q * .5 / 8.).y * 4. - 2.15));

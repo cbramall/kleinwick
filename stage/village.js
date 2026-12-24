@@ -1,14 +1,14 @@
 /* Fetches the village and unpacks it, then adds the parts that were never in Blender to its lists of colors and moving parts. */
 import * as T from '../three.module.js';
 import { unpack } from './pack.js';
-import { LITE, LOOK, canvas } from './settings.js';
+import { LITE, canvas } from './settings.js';
 
 let all = 0, got = 0; async function load(url) {      // the village is packed small (about 6 MB) and unpacked here, with the progress shown on the button
   const res = await fetch(url); if (!res.ok) throw new Error(url + ' ' + res.status); const go = document.querySelector('#go b'); all += +res.headers.get('content-length') || 0;
   const count = new TransformStream({ transform(chunk, c) { got += chunk.length; if (all && go) go.textContent = `Lighting the lamps… ${Math.min(99, Math.round(got / all * 100))}%`; c.enqueue(chunk); } });
   return new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(b => new Uint8Array(b));
 }
-export const [J, BYTES, HERO] = await Promise.all([fetch('village.json').then(r => r.json()), load('village.bin.gz').then(b => [b]), LOOK > 3 && !LITE ? Promise.all([fetch('heroes.json').then(r => r.json()), load('heroes.bin.gz')]).then(([h, bin]) => Object.assign(h, { bin })).catch(() => null) : null]);      // the close-up cast is only for computers; without it the old one carries on
+export const [J, BYTES, HERO] = await Promise.all([fetch('village.json').then(r => r.json()), load('village_new.bin.gz').then(b => [b]), null]);
 J.mats.push({ name: 'rednose', kind: 'glow', col: [1, .035, .02], blotch: 1.5, dust: 0, scale: 1, rough: 1, metal: 0 }); for (let i = 0; i < 6; i++) J.mats.push({ name: 'moon' + i, kind: 'glow', col: [.4 + .13 * i, .25 + .125 * i, .11 + .082 * i], blotch: 1.02, dust: 0, scale: 1, rough: 1, metal: 0 });      // the moon in the telescope: six shades, one to a facet
 J.mats.push({ name: 'breast', kind: 'paint', col: [.62, -.01, -.13], blotch: .7, dust: 0, scale: 1, rough: .95, metal: 0 });      // the robin's
 J.mats.push({ name: 'dove', kind: 'paint', col: [.95, .93, .9], blotch: .5, dust: 0, scale: 1, rough: .92, metal: 0, emit: 1 });      // white things that must show up at night
