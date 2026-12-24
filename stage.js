@@ -8,13 +8,26 @@ async function load(url) {      // the village is packed small (about 15 MB) and
   const count = new TransformStream({ transform(chunk, c) { got += chunk.length; if (all && go) go.textContent = `Lighting the lamps… ${Math.min(99, Math.round(got / all * 100))}%`; c.enqueue(chunk); } });
   return new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-const [J, BIN] = await Promise.all([fetch('village.json').then(r => r.json()), load('village.bin.gz')]);
+const [J, BYTES] = await Promise.all([fetch('village.json').then(r => r.json()), load('village.bin.gz').then(b => [b])]);
 J.mats.push({ name: 'cat', kind: 'paint', col: [.045, .03, .06], blotch: .6, dust: 0, scale: 1, rough: .75, metal: 0 }, { name: 'cateye', kind: 'glow', col: [1, .62, .12], blotch: 1.9, dust: 0, scale: 1, rough: 1, metal: 0 });
+let BIN = BYTES.pop();
+/* Phones and tablets have little memory to spare, so they get a lighter village: 0 = computer, 1 = touch device, 2 = one that ran out of puff last time. */
+const LITE = (() => {
+  const ask = Q.get('lite'); if (ask) return +ask; if (!matchMedia('(hover: none) and (pointer: coarse)').matches && !(navigator.maxTouchPoints > 2 && /Mac|iPad|iPhone|Android/.test(navigator.userAgent))) return 0;
+  try {      // the flag is only still up at the start if the page was cut off while someone was playing
+    const S = sessionStorage, up = () => S.setItem('kleinwick-awake', 1), down = () => S.removeItem('kleinwick-awake'); if (S.getItem('kleinwick-awake')) S.setItem('kleinwick-lite', 2); up(); addEventListener('pagehide', down); addEventListener('pageshow', up); document.addEventListener('visibilitychange', () => document.hidden ? down() : up()); return +S.getItem('kleinwick-lite') || 1;
+  } catch { return 1; }
+})();
+if (LITE) canvas.addEventListener('webglcontextlost', () => {      // the graphics gave out: come back lighter, clues are kept
+  if (LITE < 2) { try { sessionStorage.setItem('kleinwick-lite', 2); sessionStorage.removeItem('kleinwick-awake'); location.reload(); return; } catch { /* say so instead */ } }
+  const n = document.querySelector('#note'); n.textContent = 'This device ran out of puff. Reload to carry on; your clues are safe.'; n.classList.add('on');
+});
+const once = a => LITE ? a.onUpload(function () { this.array = null; }) : a;      // once the graphics chip has it, let go of our copy
 const sec = (n, A) => new A(BIN, J.sec[n][0], J.sec[n][1] / A.BYTES_PER_ELEMENT);
 const R = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); R.autoClear = false; R.outputColorSpace = T.LinearSRGBColorSpace;
 
 /* ---------- textures ---------- */
-const [nx, ny, nz] = J.vol.dim, vol = (n, A, type) => { const t = new T.Data3DTexture(sec(n, A), nx, ny, nz); t.type = type; t.format = T.RGBAFormat; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+const [nx, ny, nz] = J.vol.dim, vol = (n, A, type) => { const t = new T.Data3DTexture(sec(n, A), nx, ny, nz); t.type = type; t.format = T.RGBAFormat; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; if (LITE) t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
 const lightTex = vol('light', Uint16Array, T.HalfFloatType), dirTex = vol('dir', Uint8Array, T.UnsignedByteType);
 function noiseTex() {      // tileable cloud noise, three flavours: big blotches, mid blotches, strokes
   const N = 64, out = new Uint8Array(N ** 3 * 4), P = new Uint8Array(512); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; const p = [...Array(256).keys()]; for (let i = 255; i; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255];
@@ -24,7 +37,7 @@ function noiseTex() {      // tileable cloud noise, three flavours: big blotches
   const t = new T.Data3DTexture(out, N, N, N); t.format = T.RGBAFormat; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 const nodeData = new Float32Array(J.nodes.length * 16), nodeTex = new T.DataTexture(nodeData, 4, J.nodes.length, T.RGBAFormat, T.FloatType);
-const S0 = 4096, S1 = 3072, shadowRT = n => { const d = new T.DepthTexture(n, n, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: d }); }, shStatic = shadowRT(S0), shAnim = shadowRT(S1);
+const S0 = LITE ? 2048 : 4096, S1 = LITE ? 1024 : 3072, shadowRT = n => { const d = new T.DepthTexture(n, n, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: d, format: T.RedFormat }); }, shStatic = shadowRT(S0), shAnim = shadowRT(S1);
 
 const A_ = n => J.assets.indexOf(n);
 /* ---------- light ---------- */
@@ -63,7 +76,7 @@ const float PI = 3.14159265;
 float sat(float x) { return clamp(x, 0., 1.); }
 vec3 lin(int h) { vec3 c = vec3(float(h >> 16), float((h >> 8) & 255), float(h & 255)) / 255.; return pow((c + .055) / 1.055, vec3(2.4)); }
 float shade(vec3 p, vec3 n) { vec4 s = uSunM * vec4(p + n * .07 + uSun * .05, 1.); vec3 q = s.xyz * .5 + .5; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return 1.; q.z -= .0006; float r = 0., a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283; mat2 M = mat2(cos(a), sin(a), -sin(a), cos(a)); 
-  for (int i = 0; i < 8; i++) { float g = float(i) * 2.39996; vec2 o = M * vec2(cos(g), sin(g)) * sqrt((float(i) + .5) / 8.) * (3.4 / ${S0}.); r += min(texture(uSh0, vec3(q.xy + o, q.z)), texture(uSh1, vec3(q.xy + o, q.z))); } vec2 e2 = abs(q.xy - .5); return mix(r * .125, 1., smoothstep(.36, .49, max(e2.x, e2.y))); }
+  for (int i = 0; i < 8; i++) { float g = float(i) * 2.39996; vec2 o = M * vec2(cos(g), sin(g)) * sqrt((float(i) + .5) / 8.) * (${LITE ? 2.2 : 3.4} / ${S0}.); r += min(texture(uSh0, vec3(q.xy + o, q.z)), texture(uSh1, vec3(q.xy + o, q.z))); } vec2 e2 = abs(q.xy - .5); return mix(r * .125, 1., smoothstep(.36, .49, max(e2.x, e2.y))); }
 vec3 moonsky(vec3 d) { vec3 c = mix(mix(lin(0x3A5296) * .85, lin(0x0E1A48), smoothstep(-.02, .5, d.z)), mix(lin(0xFFC98A), lin(0x7C93D8), smoothstep(-.02, .55, d.z)), uDawn); vec3 g = floor(d * 190.), f = fract(d * 190.) - .5; float h = fract(sin(dot(g, vec3(12.99, 78.23, 37.7))) * 43758.5); c += step(.9965, h) * smoothstep(.32, .0, length(f)) * smoothstep(.02, .2, d.z) * (1.2 + .8 * sin(uSec * 2. + h * 9000.)) * (1. - uDawn); return c; }`;
 const FRAG = COMMON + `
 in vec3 vW, vNo, vO; in float vAO; in vec2 vPath; flat in vec4 fA, fB, fEx, fK; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
@@ -111,7 +124,7 @@ const setOf = p => new Set(J.mats.map((m, i) => m.name.startsWith(p) ? i : -1).f
 function geometry(n) {
   const d = new DataView(BIN, ...J.sec[n + '_v']), N = J.sec[n + '_v'][1] / 28, p = new Float32Array(N * 3), nr = new Int8Array(N * 4), a = new Uint8Array(N * 4), e = new Uint8Array(N * 4), id = new Uint16Array(N * 2);
   for (let i = 0, o = 0; i < N; i++, o += 28) { p[i * 3] = d.getFloat32(o, true); p[i * 3 + 1] = d.getFloat32(o + 4, true); p[i * 3 + 2] = d.getFloat32(o + 8, true); for (let j = 0; j < 3; j++) nr[i * 4 + j] = d.getInt8(o + 12 + j); a[i * 4] = d.getUint8(o + 16) === SHADE ? 235 : d.getUint8(o + 15); a[i * 4 + 1] = d.getUint8(o + 16); a[i * 4 + 2] = d.getUint8(o + 17); id[i * 2] = d.getUint16(o + 18, true); for (let j = 0; j < 4; j++) e[i * 4 + j] = d.getUint8(o + 20 + j); id[i * 2 + 1] = d.getUint8(o + 24); if (GLASS.has(a[i * 4 + 1]) && id[i * 2 + 1] === SHOP) id[i * 2 + 1] = PANE; if (HOT.has(a[i * 4 + 1]) && id[i * 2 + 1] === BOT) id[i * 2 + 1] = BELLY; a[i * 4 + 3] = d.getUint8(o + 25); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aN', new T.BufferAttribute(nr, 4, true)); g.setAttribute('a1', new T.BufferAttribute(a, 4)); g.setAttribute('aEx', new T.BufferAttribute(e, 4)); g.setAttribute('aId', new T.BufferAttribute(id, 2)); g.setIndex(new T.BufferAttribute(sec(n + '_f', Uint32Array), 1)); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aN', new T.BufferAttribute(nr, 4, true)); g.setAttribute('a1', new T.BufferAttribute(a, 4)); g.setAttribute('aEx', new T.BufferAttribute(e, 4)); g.setAttribute('aId', new T.BufferAttribute(id, 2)); g.setIndex(new T.BufferAttribute(sec(n + '_f', Uint32Array), 1)); for (const k in g.attributes) once(g.attributes[k]); once(g.index); return g;
 }
 const MADE = {}; function addMesh(g, d, moving) { const M = { main: mat(FRAG, d), depth: mat(DEPTH, d, { colorWrite: false }), pick: mat(PICK, d) }, m = new T.Mesh(g, M.main); m.frustumCulled = false; m.userData = { M, moving }; scene.add(m); meshes.push(m); return m; }
 addMesh(MADE.static = geometry('static'), {}, false); addMesh(MADE.anim = geometry('anim'), { ANIM: 1 }, true);
@@ -125,7 +138,7 @@ const OVER = { transparent: true, depthWrite: false, blending: T.CustomBlending,
 const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const flat = new T.Camera(), quad = new T.Mesh(tri), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
 const pass = (f, u, x = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'in vec3 position; out vec2 uv; void main() { uv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: f, ...x });
 const run = (m, rt) => { quad.material = m; R.setRenderTarget(rt); R.render(qs, flat); };
-const H = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }, gbuf = new T.WebGLRenderTarget(4, 4, { ...H, count: 2, samples: 4, depthBuffer: true }), refl = new T.WebGLRenderTarget(4, 4, { ...H, count: 2, depthBuffer: true }), inked = new T.WebGLRenderTarget(4, 4, H), painted = new T.WebGLRenderTarget(4, 4, H), blooms = Array.from({ length: 5 }, () => [new T.WebGLRenderTarget(4, 4, H), new T.WebGLRenderTarget(4, 4, H)]), pickRT = new T.WebGLRenderTarget(1, 1, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+const H = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }, gbuf = new T.WebGLRenderTarget(4, 4, { ...H, count: 2, samples: [4, 2, 0][LITE], depthBuffer: true }), refl = new T.WebGLRenderTarget(4, 4, { ...H, count: 2, depthBuffer: true }), inked = new T.WebGLRenderTarget(4, 4, H), painted = new T.WebGLRenderTarget(4, 4, H), blooms = Array.from({ length: 5 }, () => [new T.WebGLRenderTarget(4, 4, H), new T.WebGLRenderTarget(4, 4, H)]), pickRT = new T.WebGLRenderTarget(1, 1, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
 U.uRefl.value = refl.textures[0]; const X = { t0: { value: gbuf.textures[0] }, t1: { value: gbuf.textures[1] }, px: { value: new T.Vector2() }, uFog: { value: 88 }, uRay: { value: new T.Matrix4() } };
 const sky = pass(COMMON + `uniform mat4 uRay; in vec2 uv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; void main() { vec4 p = uRay * vec4(uv * 2. - 1., 1., 1.); vec3 d = normalize(p.xyz / p.w - uEye); float m = acos(min(dot(d, uMoon), 1.)); o0 = vec4(moonsky(d) + vec3(.86, .92, 1.) * (smoothstep(.022, .019, m) * 1.6 + exp(-m * 22.) * .35), 1.); o1 = vec4(.5, .5, .5, 9999.); }`, Object.assign(U, { uRay: X.uRay }));
 const HEAD = COMMON + `uniform sampler2D t0, t1; uniform vec2 px; uniform float uFog; uniform float uPulse; in vec2 uv; out vec4 o; float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }`;
@@ -241,14 +254,14 @@ function aim(dt, snap) {
 }
 
 /* ---------- drawing a frame ---------- */
-let quality = 1; const use = k => { for (const m of meshes) m.material = m.userData.M[k]; }; let W = 0, Hh = 0, first = true;
-function size() { const cap = +Q.get('h') || 1300, r = Math.min(devicePixelRatio || 1, 2, cap / innerHeight) * quality, w = Math.round(innerWidth * r), h = Math.round(innerHeight * r); if (w === W && h === Hh) return; W = w; Hh = h; R.setPixelRatio(1); R.setSize(w, h, false); for (const t of [gbuf, inked, painted]) t.setSize(w, h); refl.setSize(w >> 1, h >> 1); blooms.forEach((b, i) => b.forEach(t => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))); U.uRes.value.set(w, h); X.px.value.set(1 / w, 1 / h).multiplyScalar(Math.max(1, h / 1080)); }
+let quality = 1; const use = k => { for (const m of meshes) m.material = m.userData.M[k]; }; let W = 0, Hh = 0, first = true, sized = '', sizedAt = 0, tick = 0;
+function size() { const cap = +Q.get('h') || [1300, 1050, 720][LITE], r = Math.min(devicePixelRatio || 1, 2, cap / innerHeight) * quality, w = Math.round(innerWidth * r), h = Math.round(innerHeight * r); if (w === W && h === Hh) return; if (LITE && W) { const k = w + 'x' + h, t = performance.now(); if (k !== sized) { sized = k; sizedAt = t; } if (t - sizedAt < 300) return; } W = w; Hh = h; R.setPixelRatio(1); R.setSize(w, h, false); for (const t of [gbuf, inked, painted]) t.setSize(w, h); refl.setSize(w >> 1, h >> 1); blooms.forEach((b, i) => b.forEach(t => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))); U.uRes.value.set(w, h); X.px.value.set(1 / w, 1 / h).multiplyScalar(Math.max(1, h / 1080)); }
 function shadows(rt, moving) { for (const m of meshes) m.visible = m.userData.moving === moving && !m.userData.far; use('depth'); R.setRenderTarget(rt); R.clear(); R.render(scene, sunCam); for (const m of meshes) m.visible = m.userData.show !== false; }
 const flip = new T.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -.44, 0, 0, 0, 1);
 function draw(sec) {
   size(); const t = (sec / 10) % 1; pose(t); U.uT.value = t; U.uSec.value = sec; U.uEye.value.copy(cam.position); U.uAim.value.set(cam.position.x + look.x * now.d, cam.position.y + look.y * now.d, cam.position.z + look.z * now.d + 4); U.uBox.value = Math.max(24, Math.min(70, now.d * .9)); FLAKES.setDrawRange(0, Math.round(900 + 4300 * Math.min(1, Math.max(0, (now.d - 12) / 78)))); X.uRay.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); X.uFog.value = 88 * Math.max(.3, Math.min(1, now.d / 93 + .12));
   if (first) { shadows(shStatic, false); first = false; } shadows(shAnim, true); use('main');
-  if (cam.position.z > 0) { const eye = U.uEye.value.clone(); mir.projectionMatrix.copy(cam.projectionMatrix); mir.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mir.matrixWorldInverse.multiplyMatrices(cam.matrixWorldInverse, flip); U.uEye.value.z = -.44 - eye.z; U.uClip.value = -.2; U.uRefl.value = null; const hv = U.uHover.value; U.uHover.value = -1; R.setRenderTarget(refl); R.setClearColor(0x0a1440, 1); R.clear(); R.render(scene, mir); U.uEye.value.copy(eye); U.uClip.value = -99; U.uRefl.value = refl.textures[0]; U.uHover.value = hv; }
+  tick++; if (cam.position.z > 0 && (!LITE || tick < 3 || tick % (LITE * 2) === 0)) { const eye = U.uEye.value.clone(); if (LITE) for (const m of meshes) if (m.userData.far) m.visible = false; mir.projectionMatrix.copy(cam.projectionMatrix); mir.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mir.matrixWorldInverse.multiplyMatrices(cam.matrixWorldInverse, flip); U.uEye.value.z = -.44 - eye.z; U.uClip.value = -.2; U.uRefl.value = null; const hv = U.uHover.value; U.uHover.value = -1; R.setRenderTarget(refl); R.setClearColor(0x0a1440, 1); R.clear(); R.render(scene, mir); U.uEye.value.copy(eye); U.uClip.value = -99; U.uRefl.value = refl.textures[0]; U.uHover.value = hv; if (LITE) for (const m of meshes) m.visible = m.userData.show !== false; }
   R.setRenderTarget(gbuf); R.clear(); run(sky, gbuf); R.render(scene, cam); R.render(sceneFx, cam); run(ink, inked); run(brush, painted);
   let src = painted.texture; blooms.forEach((b, i) => { const w = b[0].width, h = b[0].height; bu.ti.value = src; bu.th.value = i ? 0 : .97; bu.d.value.set(1 / w, 0); run(blur, b[0]); bu.ti.value = b[0].texture; bu.th.value = 0; bu.d.value.set(0, 1 / h); run(blur, b[1]); src = b[1].texture; }); run(last, null);
 }
@@ -270,15 +283,16 @@ async function pick(x, y) {      // -> { id, root, p, pond, sky }
 }
 
 /* Finding the best seat: try a ring of little cameras, keep the one that really sees the thing. */
-const SHOPS = new Set(['clockshop', 'bakery', 'post', 'florist', 'cafe', 'sweets', 'books', 'toys']), FACES = new Set(['pim', 'accordion', 'odilie', 'cook', 'wobbly', 'skater', 'skier', 'gifts', 'treeman', 'basket', 'horse', 'dog', 'pair', 'carolers']), VW = 48, VH = 30, YAWS = [0, -.32, .32, -.65, .65, -1, 1, -1.45, 1.45], PITCH = [.17, .4, .72], viewRT = new T.WebGLRenderTarget(VW * PITCH.length, VH * YAWS.length, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), LOWER = new Set(['robot', 'star', 'church', 'maypole', 'tree', 'pretzel', 'redgondola', 'gondola']);
+const SHOPS = new Set(['clockshop', 'bakery', 'post', 'florist', 'cafe', 'sweets', 'books', 'toys']), FACES = new Set(['pim', 'accordion', 'odilie', 'cook', 'wobbly', 'skater', 'skier', 'gifts', 'treeman', 'basket', 'horse', 'dog', 'pair', 'carolers']), VW = 48, VH = 30, YAWS = LITE ? [0, -.4, .4, -1, 1] : [0, -.32, .32, -.65, .65, -1, 1, -1.45, 1.45], PITCH = [.17, .4, .72], viewRT = new T.WebGLRenderTarget(VW * PITCH.length, VH * YAWS.length, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), LOWER = new Set(['robot', 'star', 'church', 'maypole', 'tree', 'pretzel', 'redgondola', 'gondola']);
 async function seat(id, root, sx = 0, sy = 0, near = 1) {
   const o = find(id, root); if (!o) return null; const b = where(o), shop = SHOPS.has(id), size = shop ? b.h * .62 : Math.max(b.w * .8, b.h) * (id === 'tummy' ? 1.9 : 1); if (shop) b.z -= b.h * .14; const d = Math.max(id === 'cat' || id === 'robin' ? 3.6 : 5, Math.min(34, size * 2.15 + 1.2)) * near, base = { x: b.x, y: b.y, z: b.z, d, sx, sy }, L = [], M = o.root && FACES.has(id) ? nodes[o.root - 1].w.elements : null, front = shop ? Math.atan2(-b.x, b.y - 2) : M ? Math.atan2(-M[4], M[5]) : 0; while (busy) await busy; let done; busy = new Promise(r => done = r);
   viewRT.scissorTest = true;
-  for (let i = 0; i < PITCH.length; i++) {      // a few looks per frame, so the snow never stutters
-    if (i) await new Promise(r => requestAnimationFrame(r));
-    const hv = U.uHover.value; U.uHover.value = -9; use('pick'); if (!i) { viewRT.viewport.set(0, 0, viewRT.width, viewRT.height); viewRT.scissor.copy(viewRT.viewport); R.setRenderTarget(viewRT); R.setClearColor(0, 0); R.clear(); }
-    YAWS.forEach((yaw, j) => { const g = { ...base, yaw: front + yaw, pitch: PITCH[i] }, k = tuck(g); put(probe, g, k, innerWidth / innerHeight); viewRT.viewport.set(i * VW, j * VH, VW, VH); viewRT.scissor.copy(viewRT.viewport); R.setRenderTarget(viewRT); R.render(scene, probe); L.push([g, i, j, k * k * (k < .72 ? .15 : 1)]); });
-    use('main'); R.setRenderTarget(null); U.uHover.value = hv;
+  const looks = PITCH.flatMap((p, i) => YAWS.map((yaw, j) => [i, j, yaw])), some = LITE ? 2 : YAWS.length;
+  for (let n = 0; n < looks.length; n += some) {      // a few looks per frame, so the snow never stutters
+    if (n) await new Promise(r => requestAnimationFrame(r));
+    const hv = U.uHover.value; U.uHover.value = -9; use('pick'); if (LITE) for (const m of meshes) if (m.userData.far) m.visible = false; if (!n) { viewRT.viewport.set(0, 0, viewRT.width, viewRT.height); viewRT.scissor.copy(viewRT.viewport); R.setRenderTarget(viewRT); R.setClearColor(0, 0); R.clear(); }
+    for (const [i, j, yaw] of looks.slice(n, n + some)) { const g = { ...base, yaw: front + yaw, pitch: PITCH[i] }, k = tuck(g); put(probe, g, k, innerWidth / innerHeight); viewRT.viewport.set(i * VW, j * VH, VW, VH); viewRT.scissor.copy(viewRT.viewport); R.setRenderTarget(viewRT); R.render(scene, probe); L.push([g, i, j, k * k * (k < .72 ? .15 : 1)]); }
+    use('main'); if (LITE) for (const m of meshes) m.visible = m.userData.show !== false; R.setRenderTarget(null); U.uHover.value = hv;
   }
   const buf = new Float32Array(viewRT.width * viewRT.height * 4); try { await R.readRenderTargetPixelsAsync(viewRT, 0, 0, viewRT.width, viewRT.height, buf); } finally { busy = null; done(); }
   let best = null, bs = -1; const want = new Set([id, ...(id === 'robot' ? ['tummy', 'robin'] : [])]);
@@ -299,7 +313,8 @@ const Stage = window.Stage = {
   hover(id, root, pop = 1, pulse = 1) { U.uHover.value = id ? A.indexOf(id) : -1; U.uAlso.value = id === 'clockshop' ? PANE : id === 'robot' ? BELLY : -9; U.uRoot.value = root ?? -1; U.uPulse.value = pulse; if (id && pop > 1.0001) { const o = find(id, root); if (o) { const b = where(o); U.uPop.value.set(b.x, b.y, b.z - b.h / 2, pop); return; } } U.uPop.value.w = 1; },
   splat(p) { const v = U.uSplat.value[splatN++ % 8]; v.set(...p, 1); splats.push(v); },
   frame(dt, sec) { for (const v of splats) v.w = Math.max(0, v.w - dt / 14); while (splats.length && splats[0].w <= 0) splats.shift(); U.uDawn.value += (Stage.dawn - U.uDawn.value) * (1 - Math.exp(-dt * .55)); aim(dt); draw(sec); },
-  snap() { aim(0, true); }, fly, hold, get flying() { return !!path; }, grab(x, y, s, c) { c.getContext('2d').drawImage(canvas, (x - s / 2) * W / innerWidth, (y - s / 2) * W / innerWidth, s * W / innerWidth, s * W / innerWidth, 0, 0, c.width, c.height); }, put, quality(q) { quality = q; }, get size() { return [W, Hh]; },
+  snap() { aim(0, true); }, fly, hold, get flying() { return !!path; }, grab(x, y, s, c) { c.getContext('2d').drawImage(canvas, (x - s / 2) * W / innerWidth, (y - s / 2) * W / innerWidth, s * W / innerWidth, s * W / innerWidth, 0, 0, c.width, c.height); }, put, quality(q) { quality = q; }, get size() { return [W, Hh]; }, LITE,
 };
-pose(0); aim(0, true); draw(0); await roofs();
+if (LITE) for (const q of [scene, sceneFx]) q.traverse(o => { if (o.geometry) o.geometry.boundingSphere ||= new T.Sphere(new T.Vector3(), 999); });      // so nothing asks for the lists we let go
+pose(0); aim(0, true); draw(0); await roofs(); if (LITE) { MADE.inst.index.array = null; BIN = null; }
 export default Stage;

@@ -105,7 +105,7 @@
     const w = tip.offsetWidth, h = tip.offsetHeight, edge = reading() && innerWidth > 680 ? $('#card .page').getBoundingClientRect().left : innerWidth, left = sx + w + 34 > edge; tip.classList.toggle('left', left);
     tip.style.translate = `${Math.max(8, left ? sx - w - 16 : sx + 20)}px ${Math.max(8, Math.min(innerHeight - h - 8, sy - h - 14))}px`;
   }
-  async function peek(t) { if (looking || !ptr || t - asked < 60) return; looking = true; asked = t; try { const q = await St.pick(...ptr); if (ptr) under = q; } finally { looking = false; } }
+  async function peek(t) { if (finger || looking || !ptr || t - asked < 60) return; looking = true; asked = t; try { const q = await St.pick(...ptr); if (ptr) under = q; } finally { looking = false; } }
   stage.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') ptr = [e.clientX, e.clientY]; kb = -1; }); stage.addEventListener('pointerleave', () => { ptr = null; under = null; });
   stage.addEventListener('click', async e => {
     if (modal() || diving || !begun) return; if (dragged) { dragged = false; return; } if (!$('#tunes').hidden) { tunes(false); return; } if (!$('#help').hidden) { help(false); return; } const q = await St.pick(e.clientX, e.clientY); if (modal() || diving) return;
