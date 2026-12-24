@@ -13,7 +13,8 @@ const off = new T.Vector3(), rt = new T.Vector3(), aimAt = new T.Vector3();
 export function put(c, g, k, aspect) {
   const p = Math.cos(g.pitch), d = g.d * k, near = 1 - Math.min(1, Math.max(0, (g.d - 12) / 70)), hf = (44.5 + near * 14) * Math.PI / 180, tv = Math.tan(hf / 2) / Math.max(aspect, 1.2); c.aspect = aspect; c.fov = 2 * Math.atan(tv) * 180 / Math.PI;
   rt.set(Math.cos(g.yaw), Math.sin(g.yaw), 0); off.copy(rt).multiplyScalar(-g.sx * tv * aspect * d); off.x -= -Math.sin(g.yaw) * Math.sin(g.pitch) * g.sy * tv * d; off.y -= Math.cos(g.yaw) * Math.sin(g.pitch) * g.sy * tv * d; off.z -= p * g.sy * tv * d;
-  aimAt.set(g.x, g.y, g.z).add(off); c.position.set(aimAt.x + Math.sin(g.yaw) * p * d, aimAt.y - Math.cos(g.yaw) * p * d, aimAt.z + Math.sin(g.pitch) * d); if (g.d < 80) c.position.z = Math.max(c.position.z, ground(c.position.x, c.position.y) + 1.1); c.lookAt(aimAt); c.updateProjectionMatrix(); c.updateMatrixWorld();
+  aimAt.set(g.x, g.y, g.z).add(off); c.position.set(aimAt.x + Math.sin(g.yaw) * p * d, aimAt.y - Math.cos(g.yaw) * p * d, aimAt.z + Math.sin(g.pitch) * d); if (g.d < 80) c.position.z = Math.max(c.position.z, ground(c.position.x, c.position.y) + 1.1); c.lookAt(aimAt); if (c === cam) c.near = Math.max(.3, Math.min(3, d * .03)); c.updateProjectionMatrix();      // from far off nothing is close to the lens: starting further out tells window from frame, which would flicker otherwise
+  c.updateMatrixWorld();
 }
 /* The camera hangs on soft springs (it can never start or stop with a jolt). Journeys are planned:
    the zoom is even to the eye, the subject stays framed all the way in, and long hops arc over the roofs. */
