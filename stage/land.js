@@ -1,0 +1,15 @@
+/* How high the snow is at any spot, and whether the pond can be seen. */
+import * as T from '../three.module.js';
+import { MADE } from './meshes.js';
+
+export const land = new Map(), GX = 96, GY0 = -34, CW = 2, gw = 96, gh = 76, hm = new Float32Array(gw * gh).fill(-99), edge = [], west = [], east = [];
+{ const p = MADE.static.attributes.position.array, k = MADE.static.attributes.a1.array; for (let i = 0; i < p.length / 3; i++) if (k[i * 4 + 3] === 2) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], a = Math.max(0, Math.min(gw - 1, Math.floor((x + GX) / CW))), b = Math.max(0, Math.min(gh - 1, Math.floor((y - GY0) / CW))); hm[b * gw + a] = Math.max(hm[b * gw + a], z); if (y < GY0 + .3) edge.push([x, z]); if (x < -94.4) west.push([y, z]); if (x > 93.7) east.push([y, z]); } for (const e of [edge, west, east]) e.sort((a, b) => a[0] - b[0]);
+  for (let n = 0; n < 4; n++) for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) if (hm[j * gw + i] < -90) { let s = 0, c = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < gw && y < gh && hm[y * gw + x] > -90) { s += hm[y * gw + x]; c++; } } if (c) hm[j * gw + i] = s / c; } }
+/* The pond's reflection is a second picture of the whole village, so it is only drawn while the pond is in view. */
+const pondBox = new T.Box3(), seen = new T.Frustum(), seenM = new T.Matrix4(); { const p = MADE.static.attributes.position.array, k = MADE.static.attributes.a1.array, v = new T.Vector3(); for (let i = 0; i < p.length / 3; i++) if (k[i * 4 + 3] === 3) pondBox.expandByPoint(v.fromArray(p, i * 3)); }
+export const pondSeen = c => seen.setFromProjectionMatrix(seenM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsBox(pondBox);
+export const edgeZ = (x, edge_ = edge) => { const edge = edge_; let a = edge[0], b = edge[edge.length - 1]; if (x <= a[0]) return a[1]; if (x >= b[0]) return b[1]; for (let i = 1; i < edge.length; i++) if (edge[i][0] >= x) { a = edge[i - 1]; b = edge[i]; break; } return a[1] + (b[1] - a[1]) * (x - a[0]) / Math.max(1e-6, b[0] - a[0]); };
+const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const southZ = (x, y) => { const d = GY0 - y, k = smooth(0, 26, d), roll = 2.2 * Math.sin(x * .061 + 1.3) * Math.cos(y * .05) + 1.4 * Math.sin(x * .13 + y * .09), rim = 26 * smooth(50, 190, d) + 16 * smooth(60, 170, Math.abs(x)) * smooth(0, 60, d); return edgeZ(x) * (1 - k) + (1.2 + roll) * k + rim; };
+const sideRise = x => 34 * smooth(94, 240, Math.abs(x));
+export function ground(x, y) { if (y < GY0) return southZ(x, y) + sideRise(x); if (Math.abs(x) > 95) return edgeZ(y, x < 0 ? west : east) + sideRise(x); const u = Math.max(0, Math.min(gw - 1.001, (x + GX) / CW - .5)), v = Math.max(0, Math.min(gh - 1.001, (y - GY0) / CW - .5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = (m, n) => hm[n * gw + m]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; }
