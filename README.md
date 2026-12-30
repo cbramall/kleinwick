@@ -161,8 +161,8 @@ Run the tests afterwards. The live site is served by GitHub Pages from the `main
 
 ## Credits and licenses
 
+Kleinwick is released under the [MIT license](LICENSE): you're welcome to use, change and share it, as long as you keep the license notice. These parts come from elsewhere:
+
 - [three.js](https://threejs.org), MIT license: see [`three.LICENSE.txt`](three.LICENSE.txt)
 - [Mountains of Christmas](https://fonts.google.com/specimen/Mountains+of+Christmas) by Tart Workshop, Apache License 2.0: see [`festive.LICENSE.txt`](festive.LICENSE.txt)
 - "O Tannenbaum", "Silent Night" and "Deck the Halls" are traditional carols, arranged in code. "Half a Song" is original.
-
-The rest of the project doesn't have a license yet, so please ask before reusing it.
